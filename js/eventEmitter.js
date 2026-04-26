@@ -38,33 +38,57 @@
 export function createEventEmitter() {
   // TODO (1): create the private listeners store here.
   //           It should be an object mapping event name → array of listeners.
-
+  const listenersStore = {};
 
   function on(eventName, listener) {
     // TODO (2):
     //   - If no array exists yet for `eventName`, create one.
     //   - Push `listener` into that array.
+    if (!listenersStore[eventName]) {
+      listenersStore[eventName] = [];
+    }
+    listenersStore[eventName].push(listener);
     //   - Validate that `listener` is a function; otherwise throw a
     //     TypeError with a clear message (fail loud, fail early).
-
+    if (typeof listener !== "function") {
+      throw new TypeError(
+        "Listener must be a function. Failed to subscribe to event.",
+      );
+    }
   }
 
   function off(eventName, listener) {
     // TODO (3):
     //   - If there is no array for `eventName`, return quietly.
+    if (!listenersStore[eventName]) {
+      return;
+    }
     //   - Otherwise remove ONLY the matching listener reference.
     //   - Do not mutate the array in place in a way that breaks a
     //     concurrent `emit` iteration — filter into a new array instead.
-
+    listenersStore[eventName] = listenersStore[eventName].filter(
+      (subscribedFn) => subscribedFn !== listener,
+    );
   }
 
   function emit(eventName, payload) {
     // TODO (4):
     //   - If no listeners are registered for `eventName`, return.
+    const listeners = listenersStore[eventName];
+
+    if (!listeners || listeners.length === 0) {
+      return;
+    }
     //   - Otherwise call every listener with `payload`.
     //   - Wrap each call in a try/catch so one bad listener does not
     //     break the others. Log errors with console.error.
-
+    listeners.forEach((listener) => {
+      try {
+        listener(payload);
+      } catch (error) {
+        console.error(`Error in listener for event "${eventName}":`, error);
+      }
+    });
   }
 
   // Public interface — factory return value. Notice how the internal
