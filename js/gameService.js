@@ -75,14 +75,29 @@
 
 // The 18 Belizean-themed symbols. Each one will appear on exactly two cards.
 const SYMBOLS = [
-  '🦜', '🐆', '🌊', '🏝️', '🐢', '🥥',
-  '🌴', '🥭', '🦈', '🐬', '🦩', '🐠',
-  '☀️',  '⛰️', '🌺', '🦎', '🦀', '🛶',
+  "🦜",
+  "🐆",
+  "🌊",
+  "🏝️",
+  "🐢",
+  "🥥",
+  "🌴",
+  "🥭",
+  "🦈",
+  "🐬",
+  "🦩",
+  "🐠",
+  "☀️",
+  "⛰️",
+  "🌺",
+  "🦎",
+  "🦀",
+  "🛶",
 ];
 
-const TOTAL_PAIRS = SYMBOLS.length;          // 18
-const TOTAL_CARDS = TOTAL_PAIRS * 2;         // 36
-const FLIP_BACK_DELAY_MS = 900;              // time to view a failed match
+const TOTAL_PAIRS = SYMBOLS.length; // 18
+const TOTAL_CARDS = TOTAL_PAIRS * 2; // 36
+const FLIP_BACK_DELAY_MS = 900; // time to view a failed match
 const TIMER_INTERVAL_MS = 1000;
 
 /**
@@ -92,8 +107,8 @@ const TIMER_INTERVAL_MS = 1000;
  * @returns {object} public API — { start, flipCard, restart, destroy }
  */
 export function createGameService(eventBus) {
-  if (!eventBus || typeof eventBus.emit !== 'function') {
-    throw new TypeError('createGameService requires an event bus.');
+  if (!eventBus || typeof eventBus.emit !== "function") {
+    throw new TypeError("createGameService requires an event bus.");
   }
 
   // -------------------------------------------------------------------------
@@ -103,15 +118,15 @@ export function createGameService(eventBus) {
 
   function createInitialState() {
     return {
-      status:         'idle',
-      cards:          [],
-      firstPickId:    null,
-      secondPickId:   null,
-      moves:          0,
+      status: "idle",
+      cards: [],
+      firstPickId: null,
+      secondPickId: null,
+      moves: 0,
       elapsedSeconds: 0,
-      matchedCount:   0,
-      isLocked:       false,
-      timerId:        null,
+      matchedCount: 0,
+      isLocked: false,
+      timerId: null,
     };
   }
 
@@ -127,10 +142,15 @@ export function createGameService(eventBus) {
   function shuffle(arr) {
     // TODO (1): implement a pure Fisher–Yates shuffle.
     //   - Clone the input array first (do not mutate the argument).
+    const clone = [...arr];
     //   - Iterate from the end down to index 1.
     //   - Swap each element with a random earlier element (inclusive).
     //   - Return the shuffled clone.
-
+    for (let i = clone.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [clone[i], clone[j]] = [clone[j], clone[i]];
+    }
+    return clone;
   }
 
   /**
@@ -140,11 +160,18 @@ export function createGameService(eventBus) {
   function buildDeck() {
     // TODO (2):
     //   - Produce a flat array with each symbol appearing twice.
+    const pairs = [...SYMBOLS, ...SYMBOLS];
     //   - Shuffle it using shuffle().
+    const shuffledSymbols = shuffle(pairs);
     //   - Map each entry to a Card object: { id, symbol, isFlipped, isMatched }.
     //   - `id` is the card's index in the final shuffled array.
     //   - Return the resulting array.
-
+    return shuffledSymbols.map((symbol, index) => ({
+      id: index,
+      symbol: symbol,
+      isFlipped: false,
+      isMatched: false,
+    }));
   }
 
   /**
@@ -153,7 +180,7 @@ export function createGameService(eventBus) {
    */
   function getCardById(id) {
     // TODO (3): find and return the card with matching id, or undefined.
-
+    return state.cards.find((card) => card.id === id);
   }
 
   // -------------------------------------------------------------------------
@@ -163,17 +190,24 @@ export function createGameService(eventBus) {
   function startTimer() {
     // TODO (4):
     //   - If a timer is already running, do nothing (guard against double-start).
+    if (state.timerId !== null) return;
     //   - Otherwise setInterval at TIMER_INTERVAL_MS that:
     //       * increments state.elapsedSeconds
     //       * emits 'game:timerTick' with { elapsedSeconds }
     //   - Store the interval id in state.timerId.
-
+    state.timerId = setInterval(() => {
+      state.elapsedSeconds++;
+      eventBus.emit("game:timerTick", { elapsedSeconds: state.elapsedSeconds });
+    }, TIMER_INTERVAL_MS);
   }
 
   function stopTimer() {
     // TODO (5):
     //   - If state.timerId is not null, clearInterval and set timerId = null.
-
+    if (state.timerId !== null) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -187,15 +221,26 @@ export function createGameService(eventBus) {
   function start() {
     // TODO (6):
     //   - Stop any existing timer (in case start is called mid-game).
+    stopTimer();
     //   - Reset state to a fresh initial state.
     //   - Populate state.cards with buildDeck().
     //   - Set state.status = 'playing'.
+    const cards = buildDeck();
+    state = {
+      ...createInitialState(),
+      cards: cards,
+      status: "playing",
+    };
     //   - Emit 'game:started' with { cards: state.cards, totalPairs: TOTAL_PAIRS }.
+    eventBus.emit("game:started", {
+      cards: state.cards,
+      totalPairs: TOTAL_PAIRS,
+    });
     //   - Call startTimer().
+    startTimer();
     //
     // IMPORTANT: emit 'game:started' BEFORE starting the timer, so the UI
     // has the board on-screen before the first tick arrives.
-
   }
 
   /**
@@ -213,44 +258,103 @@ export function createGameService(eventBus) {
     // TODO (7): implement the full flip flow below.
     //
     // STEP A — validate. Return early on any rejection rule above.
+    const card = getCardById(cardId);
+    if (
+      state.status !== "playing" ||
+      state.isLocked ||
+      !card ||
+      card.isFlipped ||
+      card.isMatched ||
+      state.secondPickId !== null
+    ) {
+      return;
+    }
     //
     // STEP B — flip the card. Set its isFlipped = true and emit
     //   'game:cardFlipped' with { cardId, symbol }.
+    card.isFlipped = true;
+    eventBus.emit("game:cardFlipped", { cardId, symbol: card.symbol });
     //
     // STEP C — decide which slot this pick fills.
     //
     //   If firstPickId is null:
     //     * Set firstPickId = cardId. Done for this click.
-    //
-    //   Otherwise (this is the second pick):
-    //     * Set secondPickId = cardId.
-    //     * Increment state.moves and emit 'game:moveCountChanged'
-    //       with { moves: state.moves }.
-    //     * Look up both cards and compare their symbols.
-    //
-    //     If they match:
-    //       - Mark both cards as isMatched = true.
-    //       - Increment state.matchedCount by 2.
-    //       - Clear firstPickId and secondPickId.
-    //       - Emit 'game:matchFound' with
-    //           { firstId, secondId, matchedCount: state.matchedCount }.
-    //       - If state.matchedCount === TOTAL_CARDS:
-    //           * state.status = 'won'
-    //           * stopTimer()
-    //           * emit 'game:won' with { moves, elapsedSeconds }.
-    //
-    //     If they do NOT match:
-    //       - Set state.isLocked = true so further clicks are ignored.
-    //       - Emit 'game:matchFailed' with { firstId, secondId }.
-    //       - setTimeout FLIP_BACK_DELAY_MS to:
-    //           * flip both cards face-down (isFlipped = false)
-    //           * clear firstPickId and secondPickId
-    //           * set isLocked = false
-    //           * emit 'game:cardFlipped' is NOT appropriate here —
-    //             the UI handles the flip-back by listening to
-    //             'game:matchFailed' directly. Do not emit anything
-    //             new from inside this timeout.
+    if (state.firstPickId === null) {
+      state.firstPickId = cardId;
+      //
+      //   Otherwise (this is the second pick):
+      //     * Set secondPickId = cardId.
+      //     * Increment state.moves and emit 'game:moveCountChanged'
+      //       with { moves: state.moves }.
+    } else {
+      state.secondPickId = cardId;
+      state.moves++;
+      eventBus.emit("game:moveCountChanged", { moves: state.moves });
 
+      const firstCard = getCardById(state.firstPickId);
+      const secondCard = card;
+      //     * Look up both cards and compare their symbols.
+      if (firstCard.symbol === secondCard.symbol) {
+        //
+        //     If they match:
+        //       - Mark both cards as isMatched = true.
+        firstCard.isMatched = true;
+        secondCard.isMatched = true;
+        //       - Increment state.matchedCount by 2.
+        state.matchedCount += 2;
+        //       - Clear firstPickId and secondPickId.
+        const firstId = state.firstPickId;
+        const secondId = state.secondPickId;
+        state.firstPickId = null;
+        state.secondPickId = null;
+        //       - Emit 'game:matchFound' with
+        //           { firstId, secondId, matchedCount: state.matchedCount }.
+        //       - If state.matchedCount === TOTAL_CARDS:
+        //           * state.status = 'won'
+        //           * stopTimer()
+        //           * emit 'game:won' with { moves, elapsedSeconds }.
+        eventBus.emit("game:matchFound", {
+          firstId,
+          secondId,
+          matchedCount: state.matchedCount,
+        });
+        if (state.matchedCount === TOTAL_CARDS) {
+          state.status = "won";
+          stopTimer();
+          eventBus.emit("game:won", {
+            moves: state.moves,
+            elapsedSeconds: state.elapsedSeconds,
+          });
+        }
+      } else {
+        //
+        //     If they do NOT match:
+        //       - Set state.isLocked = true so further clicks are ignored.
+        state.isLocked = true;
+        //       - Emit 'game:matchFailed' with { firstId, secondId }.
+        const firstId = state.firstPickId;
+        const secondId = state.secondPickId;
+
+        eventBus.emit("game:matchFailed", { firstId, secondId });
+        //       - setTimeout FLIP_BACK_DELAY_MS to:
+        setTimeout(() => {
+          //           * flip both cards face-down (isFlipped = false)
+          const c1 = getCardById(firstId);
+          const c2 = getCardById(secondId);
+          if (c1) c1.isFlipped = false;
+          if (c2) c2.isFlipped = false;
+          //           * clear firstPickId and secondPickId
+          state.firstPickId = null;
+          state.secondPickId = null;
+          //           * set isLocked = false
+          state.isLocked = false;
+          //           * emit 'game:cardFlipped' is NOT appropriate here —
+          //             the UI handles the flip-back by listening to
+          //             'game:matchFailed' directly. Do not emit anything
+          //             new from inside this timeout.
+        }, FLIP_BACK_DELAY_MS);
+      }
+    }
   }
 
   /**
@@ -260,7 +364,7 @@ export function createGameService(eventBus) {
    */
   function restart() {
     // TODO (8): call start(). That's it.
-
+    start();
   }
 
   /**
