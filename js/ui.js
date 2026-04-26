@@ -45,15 +45,15 @@ export function createUI(eventBus, gameService, rootEl) {
   // DOM element cache — resolved once on mount.
   // -------------------------------------------------------------------------
   const els = {
-    board:       null,
-    moves:       null,
-    timer:       null,
-    matched:     null,
-    restart:     null,
-    playAgain:   null,
-    winOverlay:  null,
-    winMoves:    null,
-    winTime:     null,
+    board: null,
+    moves: null,
+    timer: null,
+    matched: null,
+    restart: null,
+    playAgain: null,
+    winOverlay: null,
+    winMoves: null,
+    winTime: null,
   };
 
   // Track the subscriptions we create so we can clean them up in unmount().
@@ -66,7 +66,7 @@ export function createUI(eventBus, gameService, rootEl) {
   function formatTime(totalSeconds) {
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
-    return `${minutes}:${String(seconds).padStart(2, '0')}`;
+    return `${minutes}:${String(seconds).padStart(2, "0")}`;
   }
 
   // -------------------------------------------------------------------------
@@ -91,10 +91,30 @@ export function createUI(eventBus, gameService, rootEl) {
     // TODO (1):
     //   - Create a <button> with class "card", type="button",
     //     and data-card-id set to card.id.
+    const btn = document.createElement("button");
+    btn.className = "card";
+    btn.type = "button";
+    btn.setAttribute("data-card-id", card.id);
     //   - Build the nested .card-inner, .card-back, .card-front, <span>.
     //   - Set the span's textContent to card.symbol.
     //   - Return the button element.
+    const inner = document.createElement("div");
+    inner.className = "card-inner";
 
+    const back = document.createElement("div");
+    back.className = "card-face card-back";
+
+    const front = document.createElement("div");
+    front.className = "card-face card-front";
+
+    const span = document.createElement("span");
+    span.textContent = card.symbol;
+
+    front.appendChild(span);
+    inner.append(back, front);
+    btn.appendChild(inner);
+
+    return btn;
   }
 
   /**
@@ -104,10 +124,15 @@ export function createUI(eventBus, gameService, rootEl) {
   function renderBoard(cards) {
     // TODO (2):
     //   - Clear els.board (replaceChildren with nothing is fine).
+    els.board.replaceChildren();
+    const fragment = document.createDocumentFragment();
     //   - For each card, build its element and append.
+    cards.forEach((card) => {
+      fragment.appendChild(buildCardElement(card));
+    });
     //   - For performance, build into a DocumentFragment first, then
     //     append the fragment once.
-
+    els.board.appendChild(fragment);
   }
 
   /**
@@ -116,26 +141,29 @@ export function createUI(eventBus, gameService, rootEl) {
   function resetHud(totalPairs) {
     // TODO (3):
     //   - Set moves display to "0".
+    els.moves.textContent = "0";
     //   - Set timer display to "0:00".
+    els.timer.textContent = "0:00";
     //   - Set matched display to `0 / ${totalPairs}`.
-
+    els.matched.textContent = `0 / ${totalPairs}`;
   }
 
   function updateMoves(moves) {
     // TODO (4): set els.moves.textContent to moves (coerced to string).
-
+    els.moves.textContent = String(moves);
   }
 
   function updateTimer(elapsedSeconds) {
     // TODO (5): set els.timer.textContent using formatTime(elapsedSeconds).
-
+    els.timer.textContent = formatTime(elapsedSeconds);
   }
 
   function updateMatchedCount(matchedCardCount) {
     // TODO (6):
     //   - matchedCardCount is CARDS matched, not pairs. Divide by 2.
+    const pairs = matchedCardCount / 2;
     //   - Set els.matched.textContent to `${pairs} / ${TOTAL_PAIRS}`.
-
+    els.matched.textContent = `${pairs} / ${TOTAL_PAIRS}`;
   }
 
   /**
@@ -144,9 +172,12 @@ export function createUI(eventBus, gameService, rootEl) {
   function flipCardFaceUp(cardId) {
     // TODO (7):
     //   - Query els.board for `[data-card-id="${cardId}"]`.
+    const cardEl = els.board.querySelector(`[data-card-id="${cardId}"]`);
     //   - If found, add the 'is-flipped' class.
     //   - Guard against missing nodes (don't throw if the element is gone).
-
+    if (cardEl) {
+      cardEl.classList.add("is-flipped");
+    }
   }
 
   /**
@@ -156,7 +187,10 @@ export function createUI(eventBus, gameService, rootEl) {
   function markCardsMatched(firstId, secondId) {
     // TODO (8): add 'is-matched' class to both cards' elements.
     //           (They already have 'is-flipped' from the earlier event.)
-
+    [firstId, secondId].forEach((id) => {
+      const el = els.board.querySelector(`[data-card-id="${id}"]`);
+      if (el) el.classList.add("is-matched");
+    });
   }
 
   /**
@@ -165,23 +199,30 @@ export function createUI(eventBus, gameService, rootEl) {
    */
   function flipCardsFaceDown(firstId, secondId) {
     // TODO (9): remove 'is-flipped' from both card elements.
-
+    [firstId, secondId].forEach((id) => {
+      const el = els.board.querySelector(`[data-card-id="${id}"]`);
+      if (el) el.classList.remove("is-flipped");
+    });
   }
 
   function showWinOverlay(moves, elapsedSeconds) {
     // TODO (10):
     //   - Set els.winMoves.textContent to moves.
+    els.winMoves.textContent = String(moves);
     //   - Set els.winTime.textContent to formatTime(elapsedSeconds).
+    els.winTime.textContent = formatTime(elapsedSeconds);
     //   - Add 'is-visible' class to els.winOverlay.
+    els.winOverlay.classList.add("is-visible");
     //   - Set aria-hidden="false" on els.winOverlay.
-
+    els.winOverlay.setAttribute("aria-hidden", "false");
   }
 
   function hideWinOverlay() {
     // TODO (11):
     //   - Remove 'is-visible' class from els.winOverlay.
+    els.winOverlay.classList.remove("is-visible");
     //   - Set aria-hidden="true" on els.winOverlay.
-
+    els.winOverlay.setAttribute("aria-hidden", "true");
   }
 
   // -------------------------------------------------------------------------
@@ -196,17 +237,20 @@ export function createUI(eventBus, gameService, rootEl) {
     // TODO (12):
     //   - Find the closest .card ancestor of domEvent.target using
     //     .closest('.card'). If none, return.
+    const cardEl = domEvent.target.closest(".card");
+    if (!cardEl) return;
     //   - Read its data-card-id attribute, convert to Number.
     //   - Call gameService.flipCard(id).
+    const id = Number(cardEl.getAttribute("data-card-id"));
+    gameService.flipCard(id);
     //
     //   DO NOT check any game rules here. The service decides whether
     //   a flip is valid. The UI just forwards the intent.
-
   }
 
   function onRestartClick() {
     // TODO (13): call gameService.restart().
-
+    gameService.restart();
   }
 
   // -------------------------------------------------------------------------
@@ -226,13 +270,43 @@ export function createUI(eventBus, gameService, rootEl) {
     // TODO (14): subscribe to every event in the contract above.
     //   Each subscription should call the corresponding renderer with
     //   the right fields from the payload.
+    subscribe("game:started", ({ cards, totalPairs }) => {
+      renderBoard(cards);
+      resetHud(totalPairs);
+      hideWinOverlay();
+    });
+
+    subscribe("game:cardFlipped", ({ cardId }) => {
+      flipCardFaceUp(cardId);
+    });
     //
     //   Example (do this for each event):
     //     subscribe('game:moveCountChanged', ({ moves }) => updateMoves(moves));
     //
     //   For 'game:matchFailed', remember to setTimeout the flip-back
     //   by FLIP_BACK_DELAY_MS before calling flipCardsFaceDown.
+    subscribe("game:matchFound", ({ firstId, secondId, matchedCount }) => {
+      markCardsMatched(firstId, secondId);
+      updateMatchedCount(matchedCount);
+    });
 
+    subscribe("game:matchFailed", ({ firstId, secondId }) => {
+      setTimeout(() => {
+        flipCardsFaceDown(firstId, secondId);
+      }, FLIP_BACK_DELAY_MS);
+    });
+
+    subscribe("game:moveCountChanged", ({ moves }) => {
+      updateMoves(moves);
+    });
+
+    subscribe("game:timerTick", ({ elapsedSeconds }) => {
+      updateTimer(elapsedSeconds);
+    });
+
+    subscribe("game:won", ({ moves, elapsedSeconds }) => {
+      showWinOverlay(moves, elapsedSeconds);
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -241,20 +315,20 @@ export function createUI(eventBus, gameService, rootEl) {
 
   function mount() {
     // Resolve DOM refs.
-    els.board      = rootEl.querySelector('[data-role="board"]');
-    els.moves      = rootEl.querySelector('[data-role="moves"]');
-    els.timer      = rootEl.querySelector('[data-role="timer"]');
-    els.matched    = rootEl.querySelector('[data-role="matched"]');
-    els.restart    = rootEl.querySelector('[data-role="restart"]');
-    els.playAgain  = rootEl.querySelector('[data-role="play-again"]');
+    els.board = rootEl.querySelector('[data-role="board"]');
+    els.moves = rootEl.querySelector('[data-role="moves"]');
+    els.timer = rootEl.querySelector('[data-role="timer"]');
+    els.matched = rootEl.querySelector('[data-role="matched"]');
+    els.restart = rootEl.querySelector('[data-role="restart"]');
+    els.playAgain = rootEl.querySelector('[data-role="play-again"]');
     els.winOverlay = rootEl.querySelector('[data-role="win-overlay"]');
-    els.winMoves   = rootEl.querySelector('[data-role="win-moves"]');
-    els.winTime    = rootEl.querySelector('[data-role="win-time"]');
+    els.winMoves = rootEl.querySelector('[data-role="win-moves"]');
+    els.winTime = rootEl.querySelector('[data-role="win-time"]');
 
     // Attach DOM listeners.
-    els.board.addEventListener('click', onBoardClick);
-    els.restart.addEventListener('click', onRestartClick);
-    els.playAgain.addEventListener('click', onRestartClick);
+    els.board.addEventListener("click", onBoardClick);
+    els.restart.addEventListener("click", onRestartClick);
+    els.playAgain.addEventListener("click", onRestartClick);
 
     // Subscribe to service events.
     wireSubscriptions();
@@ -262,9 +336,9 @@ export function createUI(eventBus, gameService, rootEl) {
 
   function unmount() {
     // Detach DOM listeners.
-    els.board.removeEventListener('click', onBoardClick);
-    els.restart.removeEventListener('click', onRestartClick);
-    els.playAgain.removeEventListener('click', onRestartClick);
+    els.board.removeEventListener("click", onBoardClick);
+    els.restart.removeEventListener("click", onRestartClick);
+    els.playAgain.removeEventListener("click", onRestartClick);
 
     // Detach all bus subscriptions we created.
     subscriptions.forEach(({ event, handler }) => eventBus.off(event, handler));
